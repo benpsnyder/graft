@@ -63,6 +63,10 @@ describe('branch-based dist builder', () => {
     expect(existsSync(path.join(outDir, 'packages/action/src/run.mjs'))).toBe(true);
     expect(existsSync(path.join(outDir, 'packages/action/src/sync-action.mjs'))).toBe(true);
     expect(existsSync(path.join(outDir, 'packages/action/test'))).toBe(false);
+    const actionPkg = JSON.parse(readFileSync(path.join(outDir, 'packages/action/package.json'), 'utf8')) as Record<string, unknown>;
+    expect(actionPkg.name).toBe('@graftsync/action');
+    expect(actionPkg.version).toBe(`0.0.0-${ts}`);
+    expect(actionPkg.graftDist).toEqual({ timestamp: ts, sourceCommit: commit });
     expect(existsSync(path.join(outDir, '.claude-plugin/plugin.json'))).toBe(true);
     expect(existsSync(path.join(outDir, 'LICENSE'))).toBe(true);
 

@@ -104,12 +104,20 @@ export async function buildDist({ root, outDir, timestamp = formatTimestamp(), c
     writeFileSync(dest, skillContent, 'utf8');
   }
 
-  // Ship the GitHub Action (plain ESM .mjs, no tests).
+  const version = `0.0.0-${timestamp}`;
+  const graftDist = {
+    timestamp,
+    sourceCommit: commit ?? null,
+  };
+
+  // Ship the GitHub Action (plain ESM .mjs, no tests), stamped with the same UTC timestamp.
   const actionOut = path.join(outDir, 'packages/action');
   mkdirSync(actionOut, { recursive: true });
-  for (const file of ['action.yml', 'package.json', 'README.md']) {
+  for (const file of ['action.yml', 'README.md']) {
     cpSync(path.join(root, 'packages/action', file), path.join(actionOut, file));
   }
+  const actionPkg = JSON.parse(readFileSync(path.join(root, 'packages/action/package.json'), 'utf8'));
+  writeFileSync(path.join(actionOut, 'package.json'), `${JSON.stringify({ ...actionPkg, version, graftDist }, null, 2)}\n`, 'utf8');
   cpSync(path.join(root, 'packages/action/src'), path.join(actionOut, 'src'), { recursive: true });
 
   // Ship Claude Code plugin manifests and LICENSE.
@@ -126,7 +134,6 @@ export async function buildDist({ root, outDir, timestamp = formatTimestamp(), c
 
   // Root package.json for branch-based installation (`github:brandonroberts/graft#latest` or `#<timestamp>`).
   const cliPkg = JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8'));
-  const version = `0.0.0-${timestamp}`;
   const distPkg = {
     name: cliPkg.name,
     version,
@@ -145,10 +152,7 @@ export async function buildDist({ root, outDir, timestamp = formatTimestamp(), c
       graft: './dist/bin.js',
     },
     files: ['dist', 'packages/action', 'packages/skill', 'skills', '.claude-plugin', 'LICENSE', 'README.md'],
-    graftDist: {
-      timestamp,
-      sourceCommit: commit ?? null,
-    },
+    graftDist,
   };
   writeFileSync(path.join(outDir, 'package.json'), `${JSON.stringify(distPkg, null, 2)}\n`, 'utf8');
 
