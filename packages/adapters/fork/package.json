@@ -1,6 +1,7 @@
 {
   "name": "@graftsync/adapter-fork",
-  "version": "0.3.7",
+  "version": "0.0.0",
+  "private": true,
   "type": "module",
   "license": "MIT",
   "description": "Graft fork mechanism: modifications kept as commits on a fork of the upstream repo, rebased and packed per upstream version.",
@@ -36,9 +37,6 @@
   "files": [
     "dist"
   ],
-  "publishConfig": {
-    "access": "public"
-  },
   "dependencies": {
     "@graftsync/core": "workspace:*",
     "@graftsync/spec": "workspace:*",

@@ -33,7 +33,7 @@ Use this skill when:
    - Find its `origin_commit` (from `packageGet` or the listing's `pinned_commit` when forked).
    - Scaffold the permanent in-place repo-mode graft:
      ```sh
-     npx -y @graftsync/cli@latest add upstream-sync \
+     npx -y --allow-git=all github:brandonroberts/graft#latest add upstream-sync \
        --package @<origin>/<leaf> \
        --mechanism fork \
        --in-place \
@@ -44,7 +44,7 @@ Use this skill when:
    - Edit `.grafts/upstream-sync/graft.md`:
      - Fill in **Why** (the `communityFork` scope/topic rewrites plus behavioral customizations), **Invariants** (observable behaviors + which tests cover them), **Where to look** (by behavior, not line numbers), and **Anchors**.
      - **Never write `kody:` followed by another user's `@scope/`** inside `graft.md` — Kody's publish cross-scope check scans docs too. Use plain `@<origin>/<leaf>` and `https://kody.codes/@<origin>/<leaf>.git`.
-   - Run `npx -y @graftsync/cli@latest sync` and the fork's own tests until both pass, confirm `.grafts/.cache/` and `.grafts/.report/` are gitignored, commit, push, and publish.
+   - Run `npx -y --allow-git=all github:brandonroberts/graft#latest sync` and the fork's own tests until both pass, confirm `.grafts/.cache/` and `.grafts/.report/` are gitignored, commit, push, and publish.
    - Save the chosen policy via `setPolicy({ forkKodyId: '@<you>/<leaf>', ... })`.
 3. Smoke-test one onboarded fork end-to-end via `packageSubscriptionDispatch` (with a `community.fork.upstream_updated` payload at the fork's current `origin_commit`), then confirm `getRun({ id })` shows `outcome: "green"`, `warnings: []`, and a populated `reportMd`.
 
@@ -59,7 +59,7 @@ Use this skill when:
      git read-tree -u --reset FETCH_HEAD
      ```
    - Resolve conflict markers in the listed files while preserving every Invariant. Do not weaken tests.
-   - Re-verify in place with `npx -y @graftsync/cli@latest sync --version <targetVersion>` (keep the permanent `./variants/fork.json` variant; do not write a new one).
+   - Re-verify in place with `npx -y --allow-git=all github:brandonroberts/graft#latest sync --version <targetVersion>` (keep the permanent `./variants/fork.json` variant; do not write a new one).
    - Once green, take the verified tree (which records `status: applied` in `graft.md`) into the open merge:
      ```sh
      git fetch .grafts/.cache/fork/upstream-sync graft/upstream-sync/<targetVersion>

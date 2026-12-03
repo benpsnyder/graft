@@ -65,7 +65,7 @@ export interface ForkPolicy {
   agentCommand?: string;
   /**
    * Command + leading args for invoking Graft on the Execution Context.
-   * Defaults to `['graft']` when on `PATH`, falling back to `['npx', '-y', '@graftsync/cli@latest']`.
+   * Defaults to `['graft']` when on `PATH`, falling back to `['npx', '-y', '--allow-git=all', 'github:brandonroberts/graft#latest']`.
    */
   graftCommand?: string[];
   /** Absolute path on the Execution Context where fork clones are cached (default: `<homedir>/.cache/kody-graft`). */

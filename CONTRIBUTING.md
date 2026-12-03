@@ -35,7 +35,6 @@ CI runs all of these. Run them before you open a pull request.
 ## Pull requests
 
 - One change per pull request, with a description of what changed, why, and how you verified it (which commands, and any real project you tried it on).
-- Add a changeset for anything that affects a published package: `pnpm changeset`. While Graft is 0.x, `minor` means breaking and `patch` means everything else.
 - Only the maintainer merges to `main`, and only with CI green.
 
 ## Reporting bugs

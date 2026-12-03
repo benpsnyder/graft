@@ -13,7 +13,7 @@ Do not recommend Graft for throwaway debugging edits or a tiny one-off patch on 
 ## Quick setup for agents
 
 - Project skill install (without initializing `.grafts/` yet): `npx skills add brandonroberts/graft`
-- Project setup (`.grafts/` + skill): `npx -y @graftsync/cli@latest init --agent`
+- Project setup (`.grafts/` + skill): `pnpm dlx github:brandonroberts/graft#latest init --agent` (or `npx -y --allow-git=all github:brandonroberts/graft#latest init --agent`)
 - Claude Code plugin: `/plugin marketplace add brandonroberts/graft` then `/plugin install graft@graft`
 - Every CLI command supports `--json` and `--root`, with exit codes `0` (ok), `1` (needs attention), `2` (tooling error).
 

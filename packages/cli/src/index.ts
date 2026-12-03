@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineCommand, type CommandDef } from 'citty';
 import {
   addGraft,
@@ -199,8 +201,10 @@ const init = defineCommand({
   }),
 });
 
-/** The graft-sync skill shipped in @graftsync/skill. */
+/** The graft-sync skill shipped alongside the bundled CLI or in @graftsync/skill. */
 async function readBundledSkill(): Promise<string> {
+  const adjacent = fileURLToPath(new URL('./SKILL.md', import.meta.url));
+  if (existsSync(adjacent)) return readFile(adjacent, 'utf8');
   const file = createRequire(import.meta.url).resolve('@graftsync/skill/SKILL.md');
   return readFile(file, 'utf8');
 }

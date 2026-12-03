@@ -20,16 +20,15 @@ jobs:
       - uses: actions/checkout@v7 # a shallow checkout is enough
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
-      - uses: brandonroberts/graft/packages/action@main
+      - uses: brandonroberts/graft/packages/action@latest
         # env:
         #   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # only with agent-command
         with:
-          # Graft runs from npm; nothing is added to the repo's package.json, nothing installed.
-          graft-command: npx -y @graftsync/cli@0.1.0
+          # @latest ships the bundled CLI alongside the action; nothing is added to package.json.
           install-command: 'true'
           # Optional: let an agent translate the conflicted files before the PR opens (it gets the
           # report, the graft-sync skill, and .agent/skills/tr-contributor for terminology).
           # agent-command: >-
           #   claude -p "$(cat "$GRAFT_PROMPT_FILE")
           #   Follow .agent/skills/tr-contributor/SKILL.md for terminology and style."
-          #   --allowedTools "Read,Edit,Write,Bash(npx -y @graftsync/cli@0.1.0:*)"
+          #   --allowedTools "Read,Edit,Write,Bash($GRAFT_COMMAND:*)"

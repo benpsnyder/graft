@@ -1,6 +1,7 @@
 {
   "name": "@graftsync/core",
-  "version": "0.3.7",
+  "version": "0.0.0",
+  "private": true,
   "description": "Graft core engine: load grafts, select variants, check anchors and sync with upstream releases.",
   "type": "module",
   "license": "MIT",
@@ -45,8 +46,5 @@
     "jiti": "^2.7.0",
     "tar": "^7.5.22",
     "yaml": "^2.9.1"
-  },
-  "publishConfig": {
-    "access": "public"
   }
 }

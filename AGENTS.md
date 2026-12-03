@@ -42,7 +42,8 @@ pnpm format:check                            # oxfmt; `pnpm format` rewrites
 | `packages/kody` | The Kody package (`@brandontroberts/sync-fork`): private, keeps forked Kody community packages in sync natively in Kody Cloud (`workerd`) over Git Smart HTTP v1, with optional Execution Context delegation for `testCommand`/`agentCommand` |
 | `evals/` | Vitest-based agent eval suite (`pnpm test:eval`): offline patch/fork/repo-mode/silent-drift/upstreamed/conflicted fixtures, opt-in real-world cases (`GRAFT_EVAL_REAL=1`), Action-compatible runner presets, rule/drift grader, and JSON/Markdown scorecards |
 | `tools/cjs-to-esm` | Generator for the dogfood grafts |
-| `tools/package-readme` | Writes the root README into `@graftsync/cli` on pack, with links pointed at the release tag and images at the packed commit |
+| `tools/release` | Bundles the single zero-dependency CLI (+ Action and skill) and publishes it to the `latest` branch with UTC timestamp tags |
+| `tools/package-readme` | Rewrites the root README's relative links and images to absolute GitHub URLs for the `latest` distribution branch |
 | `.grafts/` | This repo's own grafts: pacote, semver and yaml converted to native ESM; their behavior checks are `check.mjs`, run by `pnpm test:grafts` |
 | `examples/angular-tr` | A repo-mode setup tested against a real fork |
 
@@ -96,11 +97,9 @@ Keep these in step with the code, in the same commit:
   - Contributors work on a branch and open a pull request. Only the maintainer lands changes on `main`, and CI must be green first.
   - Never push to `main`, tags, other people's forks or upstream repositories unless the maintainer asks.
   - Graft itself never pushes on a user's behalf either.
-- **Releases (Changesets):** all `@graftsync/*` packages share one version.
-  1. Add `.changeset/*.md`. While in 0.x, `minor` means breaking and `patch` means everything else.
-  2. Run `pnpm version-packages`. Check the generated CHANGELOGs for nested bullets.
-  3. Commit and push.
-  4. Run the **Release** workflow manually. It publishes via npm Trusted Publishing (OIDC) with provenance, then tags `v<version>` and creates the GitHub release from `packages/cli/CHANGELOG.md`. Re-running it backfills a missing tag.
-  5. Publishing is irreversible: confirm with the maintainer first.
+- **Releases (branch-based, `latest`):** Graft is distributed as a single zero-dependency bundled CLI (+ Action and skill) on the `latest` branch, stamped with a compact UTC timestamp (`YYYYMMDDTHHMMSSZ`, `package.json` version `0.0.0-<timestamp>`) instead of npm / Changesets.
+  1. Verify locally with `pnpm build && pnpm dist` (outputs `.dist-branch/`).
+  2. Run the **Release** workflow manually (`gh workflow run release.yml`, optional `dry_run: true`). It builds, bundles with `tools/release/build-dist.mjs`, smoke-tests `dist/bin.js --version` and `dist/bin.js check`, fast-forwards `latest` + pushes the UTC timestamp tag via `tools/release/publish-branch.mjs`, and creates the GitHub release.
+  3. Confirm with the maintainer before running a live release.
 - **The sync workflow** (`.github/workflows/graft-sync.yml`) and Release are manual-trigger only. Don't add schedules unless asked.
 - **GitHub posts:** comment on issues and PRs only when asked or when it records a result. Close issues with a comment saying what was done and verified.

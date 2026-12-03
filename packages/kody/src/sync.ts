@@ -188,7 +188,7 @@ async function resolveGraftCommand(command: CommandRunner, policy: ForkPolicy): 
   } catch {
     // On Kody Execution Contexts, spawning a binary missing from PATH rejects with ENOENT.
   }
-  return ['npx', '-y', '@graftsync/cli@latest'];
+  return ['npx', '-y', '--allow-git=all', 'github:brandonroberts/graft#latest'];
 }
 
 async function runGraftSync(

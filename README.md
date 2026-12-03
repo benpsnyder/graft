@@ -15,7 +15,7 @@ Graft does not ship an LLM or hosted service. See [`docs/why-graft.md`](docs/why
 ## Quick start
 
 ```sh
-pnpm add -D @graftsync/cli
+pnpm add -D github:brandonroberts/graft#latest                    # or npm install --allow-git=root -D github:brandonroberts/graft#latest / bun add -d github:brandonroberts/graft#latest
 pnpm exec graft init --agent                                      # .grafts/, plus the skill for agents
 pnpm exec graft add ms-fortnight --package ms --target index.js   # graft.md + variant stub
 # edit the installed package and run `graft capture ms-fortnight`
@@ -26,6 +26,8 @@ pnpm exec graft sync                                              # green
 pnpm exec graft sync --version 2.1.3 --install                    # upgrade, verify, bump
 ```
 
+To pin a specific snapshot instead of following `latest`, replace `#latest` with a UTC timestamp tag (e.g. `#20261203T204500Z`) or commit SHA from the [releases](https://github.com/brandonroberts/graft/releases).
+
 ### Or hand it to your coding agent
 
 Paste this into Claude Code, Codex, Cursor or any agent that can run shell commands in your repo:
@@ -34,9 +36,10 @@ Paste this into Claude Code, Codex, Cursor or any agent that can run shell comma
 Set up Graft (https://github.com/brandonroberts/graft) in this repository so local modifications
 to upstream software keep working, and keep being re-verified, when upstream releases new versions.
 
-1. Run `npx -y @graftsync/cli@latest init --agent` (or `pnpm dlx @graftsync/cli@latest init --agent`,
-   or `bunx --bun @graftsync/cli@latest init --agent` on Bun ≥ 1.4), then read the graft-sync skill
-   it installs. Use that same CLI command for every graft command below.
+1. Run `pnpm dlx github:brandonroberts/graft#latest init --agent` (or
+   `npx -y --allow-git=all github:brandonroberts/graft#latest init --agent`, or
+   `bunx --bun github:brandonroberts/graft#latest init --agent` on Bun ≥ 1.4), then read the
+   graft-sync skill it installs. Use that same CLI command for every graft command below.
 2. Inspect this repository for modifications to upstream software: patch files (pnpm, bun, yarn,
    patch-package), vendored or overridden dependencies (including Cargo `[patch]`, Go `replace`,
    or Python overrides), or a fork relationship (such as an `upstream` git remote or commits on
@@ -66,10 +69,10 @@ to upstream software keep working, and keep being re-verified, when upstream rel
    yes, ask how often it should run, whether it should propose prereleases or only stable
    releases (`tags: latest`), and whether failing grafts should go to a coding agent
    (`agent-command`) or to an issue. Then add `.github/workflows/graft-sync.yml` as that README
-   shows, with the action pinned to the release tag of the CLI version you used and
-   `graft-command` running that same version. Tell me what I must set up on GitHub myself:
-   "Allow GitHub Actions to create and approve pull requests" (or a GitHub App token), and the
-   agent's API key as a repository secret.
+   shows, using `brandonroberts/graft/packages/action@latest` (or pinned to a timestamp tag or
+   commit SHA; the action ships the matching bundled CLI). Tell me what I must set up on GitHub
+   myself: "Allow GitHub Actions to create and approve pull requests" (or a GitHub App token),
+   and the agent's API key as a repository secret.
 8. Don't commit. Summarize what you set up, and show me the tests failing without the change
    and passing with it.
 ````
@@ -145,22 +148,21 @@ graft replay <id> [--range R]                  # static checks across published 
 graft mark <id> --status upstreamed [--delete] # retire a graft (and optionally delete + unwire it)
 ```
 
-Every command accepts `--json` and `--root` (exit codes: `0` ok, `1` needs attention, `2` tooling error). The CLI runs on Node (22.22+ / 24.15+ / 26+) or Bun (1.4+ via `bunx --bun @graftsync/cli` or `bun run --bun graft`; `--bun` overrides the `#!/usr/bin/env node` shebang). Agents use the same CLI plus `show`, `preview`, `variant add`, and `mark`, guided by the [`graft-sync` skill](skills/graft-sync/SKILL.md) (installable into a repo with `graft init --agent` or `npx skills add brandonroberts/graft`). See [`docs/agents.md`](docs/agents.md) for the Claude Code plugin marketplace, a copy-paste `AGENTS.md` / `CLAUDE.md` snippet, agent commands, and writing Invariants.
+Every command accepts `--json` and `--root` (exit codes: `0` ok, `1` needs attention, `2` tooling error). The CLI runs on Node (22.22+ / 24.15+ / 26+) or Bun (1.4+ via `bunx --bun github:brandonroberts/graft#latest` or `bun run --bun graft`; `--bun` overrides the `#!/usr/bin/env node` shebang). Agents use the same CLI plus `show`, `preview`, `variant add`, and `mark`, guided by the [`graft-sync` skill](skills/graft-sync/SKILL.md) (installable into a repo with `graft init --agent` or `npx skills add brandonroberts/graft`). See [`docs/agents.md`](docs/agents.md) for the Claude Code plugin marketplace, a copy-paste `AGENTS.md` / `CLAUDE.md` snippet, agent commands, and writing Invariants.
 
 ## GitHub Action
 
 Run `graft check` in ordinary CI right after installing (no action needed):
 
 ```yaml
-- run: npx -y @graftsync/cli@0.3.6 check   # or: npx graft check / pnpm dlx @graftsync/cli@0.3.6 check / bunx --bun @graftsync/cli@0.3.6 check
+- run: pnpm dlx github:brandonroberts/graft#latest check   # or: npx graft check / npx -y --allow-git=all github:brandonroberts/graft#latest check / bunx --bun github:brandonroberts/graft#latest check
 ```
 
 Use [`packages/action`](packages/action) to poll for newer upstream versions, run `graft sync`, open PRs, and hand failures to any `agent-command`:
 
 ```yaml
-- uses: brandonroberts/graft/packages/action@v0.3.6   # pin to a release tag matching the CLI
+- uses: brandonroberts/graft/packages/action@latest   # or pin to a UTC timestamp tag (e.g. @20261203T204500Z) or commit SHA
   with:
-    graft-command: npx -y @graftsync/cli@0.3.6        # or: pnpm dlx @graftsync/cli@0.3.6 / bunx --bun @graftsync/cli@0.3.6 (omit if the project depends on @graftsync/cli)
     tags: latest                                      # stable releases only
     agent-command: ''                                 # optional; see packages/action/README.md
 ```

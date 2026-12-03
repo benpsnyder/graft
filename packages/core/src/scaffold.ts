@@ -126,7 +126,8 @@ export async function setupAgent(root: string, input: SetupAgentInput): Promise<
   if (existsSync(manifest)) {
     const json = JSON.parse(await readFile(manifest, 'utf8')) as Record<string, Record<string, string> | undefined>;
     const has = (name: string) => ['dependencies', 'devDependencies'].some((f) => json[f]?.[name] !== undefined);
-    if (!has('@graftsync/cli')) result.notes.push('add @graftsync/cli as a devDependency so agents can run `graft`');
+    if (!has('@graftsync/cli'))
+      result.notes.push('add @graftsync/cli as a devDependency (github:brandonroberts/graft#latest) so agents can run `graft`');
   }
   return result;
 }

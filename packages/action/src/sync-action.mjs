@@ -43,7 +43,7 @@ export function parseInputs(raw = {}) {
   return {
     check,
     sync: bool('sync', true),
-    graftCommand: str('graft-command', 'npx --no-install graft'),
+    graftCommand: str('graft-command'),
     agentCommand: str('agent-command'),
     installCommand: str('install-command'),
     tags: list('tags'),
@@ -60,6 +60,14 @@ export function parseInputs(raw = {}) {
     probeObsolete: bool('probe-obsolete'),
     skillPath: str('skill-path'),
   };
+}
+
+/** Resolve the CLI command: explicit input, else the bundled CLI shipped alongside the action on `latest`, else `npx --no-install graft`. */
+export function resolveGraftCommand(options, deps = {}) {
+  if (options.graftCommand) return options.graftCommand;
+  const bundled = deps.actionPath ? path.resolve(deps.actionPath, '../../dist/bin.js') : '';
+  if (bundled && existsSync(bundled)) return `node ${quote(bundled)}`;
+  return 'npx --no-install graft';
 }
 
 /** Run a shell command (user-supplied commands may contain pipes, env, etc.). */
@@ -282,7 +290,8 @@ export function repoWebUrl(env, originUrl) {
 /**
  * Run the action. `deps` is injectable for tests: { sh, git, gh, log, writeOutput, writeSummary, tmpDir, cwd }.
  */
-export async function runAction(options, deps) {
+export async function runAction(rawOptions, deps) {
+  const options = { ...rawOptions, graftCommand: resolveGraftCommand(rawOptions, deps) };
   const { cwd, log } = deps;
   const run = (command, extra = {}) => deps.sh(command, { cwd, ...extra });
   // The action's own git operations (branch switches, merges, the sync commit, the push) run
@@ -808,7 +817,7 @@ export async function runAction(options, deps) {
  * or output that is not a JSON report) is itself a failed check.
  */
 export async function runCheck(options, run) {
-  const command = `${options.graftCommand} check --json`;
+  const command = `${resolveGraftCommand(options)} check --json`;
   const r = await run(command);
   let reports;
   try {

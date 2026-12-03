@@ -25,7 +25,7 @@ Kody community packages stay in sync with upstream automatically in Kody Cloud.
    - check any `leftover_origin_references` from `communityFork`, run the fork's
      tests first, and fix any remaining origin-scope references before baselining it,
    - scaffold `.grafts/upstream-sync/graft.md` via `graft add --mechanism fork --in-place`
-     at its `origin_commit` (using `npx -y @graftsync/cli@latest` if `graft` is not installed),
+     at its `origin_commit` (using `npx -y --allow-git=all github:brandonroberts/graft#latest` if `graft` is not installed),
    - fill in Why, Invariants, Where to look, and Anchors (never write `kody:` +
      another user's `@scope/` in `graft.md`),
    - verify `graft sync` and the fork's tests pass, commit, push, publish, and save
@@ -49,7 +49,7 @@ Kody community packages stay in sync with upstream automatically in Kody Cloud.
    - **Tooling errors:** fails loudly, records `outcome: "error"` in `packageStorage()`, and never pushes or publishes.
 4. **Optional Execution Context path (`testCommand`, `agentCommand`, or `execution: "context"`):**
    - When a fork's policy configures host shell commands (`testCommand` or `agentCommand`) or sets `execution: "context"`, `./on-upstream-updated` automatically schedules `./sync-on-context` via `workflows.create` (using `executionContext` if named, else `requires: ["fs"]` with `whenOffline: "queue"`, `queueMinutes: 1440`).
-   - On the Execution Context, `./sync-on-context` runs `graft sync --json` (falling back to `npx -y @graftsync/cli@latest`), optional `agentCommand` (always re-verified with `graft sync`), and optional `testCommand`, then schedules `./emit-sync-completed` on Kody Cloud to dispatch `@brandontroberts/sync-fork.completed`.
+   - On the Execution Context, `./sync-on-context` runs `graft sync --json` (falling back to `npx -y --allow-git=all github:brandonroberts/graft#latest`), optional `agentCommand` (always re-verified with `graft sync`), and optional `testCommand`, then schedules `./emit-sync-completed` on Kody Cloud to dispatch `@brandontroberts/sync-fork.completed`.
    - Host commands are never silently skipped: if scheduling `./sync-on-context` fails, the run records `outcome: "error"` loudly.
 
 ## Optional Execution Context setup (only for `testCommand` / `agentCommand`)
@@ -74,7 +74,7 @@ kody context commands on
 | `executionContext` | unset | Optional named Execution Context for `./sync-on-context` delegation (defaults to `requires: ["fs"]`) |
 | `testCommand` | unset | Optional host shell command run on an Execution Context before pushing a green merge (e.g. `node --test test/*.test.ts`); failures abort the push and mark `needs-agent` |
 | `agentCommand` | unset | Optional local coding-agent command run on an Execution Context on `needs-agent` (use full binary path + headless edit flags, e.g. `/path/to/claude -p "$(cat "$GRAFT_PROMPT_FILE")" --permission-mode acceptEdits`). Always re-verified with `graft sync` + `testCommand` |
-| `graftCommand` | auto (`graft`, else `npx -y @graftsync/cli@latest`) | Override how Graft is invoked on an Execution Context |
+| `graftCommand` | auto (`graft`, else `npx -y --allow-git=all github:brandonroberts/graft#latest`) | Override how Graft is invoked on an Execution Context |
 | `workspaceRoot` | `~/.cache/kody-graft` | Directory on an Execution Context where full fork clones are cached |
 | `pushAgentBranch` | `true` | Push `graft/agent-<sha>` with conflict markers on `needs-agent` |
 | `allowZeroConflictPackageJson` | `false` | Opt-in: when the only missed anchor is `package.json` (e.g. upstream bumped `"version"` inside `-U3` context of `communityFork`'s `"name"` rewrite) and 3-way merge has zero conflicts, adopt the merge cleanly |

@@ -41,8 +41,8 @@ Body sections, all required — read them before touching anything:
 
 ## Tools
 
-Everything goes through the `graft` CLI (`npx graft …`, `pnpm exec graft …`, `pnpm dlx @graftsync/cli …`,
-`bunx --bun @graftsync/cli …` on Bun ≥ 1.4, or however the project runs it). Every command takes `--json`
+Everything goes through the `graft` CLI (`npx graft …`, `pnpm exec graft …`, `pnpm dlx github:brandonroberts/graft#latest …`,
+`npx -y --allow-git=all github:brandonroberts/graft#latest …`, `bunx --bun github:brandonroberts/graft#latest …` on Bun ≥ 1.4, or however the project runs it). Every command takes `--json`
 for machine-readable output and `--root` for the project root. Exit codes: `0` ok, `1` something needs
 attention, `2` tooling error.
 
@@ -123,8 +123,9 @@ override) or maintain local commits on a fork of an upstream repo:
   automatically, and scopes the upstream diff when anchors move.
 - **Don't push Graft** for throwaway debugging edits or a tiny one-off patch on a dependency
   that is pinned and won't be upgraded.
-- If the user agrees, run `npx -y @graftsync/cli@latest init --agent` (or `pnpm dlx @graftsync/cli@latest init --agent`,
-  `bunx --bun @graftsync/cli@latest init --agent` on Bun ≥ 1.4, or the project's installed `graft`) and
+- If the user agrees, run `pnpm dlx github:brandonroberts/graft#latest init --agent` (or
+  `npx -y --allow-git=all github:brandonroberts/graft#latest init --agent`,
+  `bunx --bun github:brandonroberts/graft#latest init --agent` on Bun ≥ 1.4, or the project's installed `graft`) and
   follow *Adding a new graft* below.
 
 ## Adding a new graft
@@ -164,8 +165,9 @@ When asked to capture a modification as a graft (new, or migrating an existing p
 7. **Find the variant's real range:** `graft replay <id>` checks every published version.
    Record what you learn in *History*.
 8. **Check it in CI:** add a `graft check` step to the project's CI right after dependencies
-   are installed (`npx graft check`, or without the dependency: `npx -y @graftsync/cli@<version> check`,
-   `pnpm dlx @graftsync/cli@<version> check`, or `bunx --bun @graftsync/cli@<version> check` on Bun ≥ 1.4).
+   are installed (`npx graft check`, or without the dependency: `pnpm dlx github:brandonroberts/graft#latest check`,
+   `npx -y --allow-git=all github:brandonroberts/graft#latest check`, or `bunx --bun github:brandonroberts/graft#latest check` on Bun ≥ 1.4;
+   replace `#latest` with a UTC timestamp tag such as `#20261203T204500Z` to pin).
    It fails the build when a graft isn't applied. It's a plain `run` step, so no
    third-party action needs approving.
 9. **Offer automation.** Without it, nothing re-verifies the graft when upstream releases. Ask
@@ -174,9 +176,9 @@ When asked to capture a modification as a graft (new, or migrating an existing p
    (`tags: latest`), and whether grafts that need an agent should run one (`agent-command`) or
    open an issue. If they agree, write `.github/workflows/graft-sync.yml` following the
    action's README: `contents`, `pull-requests` and `issues: write`, the project's install step
-   first, and the action pinned to the release tag of the CLI version in use
-   (`brandonroberts/graft/packages/action@v<version>`) with `graft-command` at that same
-   version when the project doesn't depend on `@graftsync/cli`. Check the repository's PR,
+   first, and `brandonroberts/graft/packages/action@latest` (or pinned to a UTC timestamp tag
+   or commit SHA — the `latest` branch and timestamp tags ship the matching bundled CLI so
+   `graft-command` can be omitted). Check the repository's PR,
    commit, and issue guidelines (such as `CONTRIBUTING.md`, `.github/` templates, or
    conventional-commit / PR-title lint checks) and configure `pr-title`, `issue-title`, and
    `labels` to match them when needed. You can't do the GitHub side:

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { createJiti } from 'jiti';
+import { pathToFileURL } from 'node:url';
 import {
   ACTIVE_STATUSES,
   DEFAULT_ECOSYSTEM,
@@ -71,7 +71,7 @@ export class Project {
   private readonly adapters = new Map<string, MechanismAdapter>();
   private readonly ecosystems = new Map<string, Ecosystem>(BUILTIN_ECOSYSTEMS.map((e) => [e.name, e]));
   private readonly upstreams = new Map<string, UpstreamSource>();
-  private readonly jiti;
+  private jiti?: { import<T>(id: string, opts?: { default?: boolean }): Promise<T> };
 
   private constructor(options: ProjectOptions, config: ProjectConfig) {
     this.root = path.resolve(options.root);
@@ -82,8 +82,6 @@ export class Project {
     for (const adapter of options.adapters) this.adapters.set(adapter.name, adapter);
     if (options.upstream) this.upstreams.set('npm', options.upstream);
     for (const [name, source] of Object.entries(options.upstreams ?? {})) if (source) this.upstreams.set(name, source);
-    // No module cache: agents edit variants and re-check within one long-lived process.
-    this.jiti = createJiti(path.join(this.root, 'noop.js'), { moduleCache: false, fsCache: false });
   }
 
   static async open(options: ProjectOptions): Promise<Project> {
@@ -274,6 +272,16 @@ export class Project {
   /** Import a module (TS or JS) fresh from disk. */
   async loadModule<T = unknown>(file: string): Promise<T> {
     if (!existsSync(file)) throw new GraftError(`module not found: ${file}`, 'module/not-found');
+    if (!this.jiti) {
+      try {
+        const { createJiti } = await import('jiti');
+        // No module cache: agents edit variants and re-check within one long-lived process.
+        this.jiti = createJiti(path.join(this.root, 'noop.js'), { moduleCache: false, fsCache: false });
+      } catch {
+        const mod = (await import(`${pathToFileURL(file).href}?t=${Date.now()}`)) as { default?: T };
+        return (mod.default ?? mod) as T;
+      }
+    }
     return this.jiti.import<T>(file, { default: true });
   }
 

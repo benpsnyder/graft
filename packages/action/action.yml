@@ -16,8 +16,10 @@ inputs:
     description: Project root (the directory containing .grafts/).
     default: .
   graft-command:
-    description: How to run the graft CLI in the project.
-    default: npx --no-install graft
+    description: >
+      How to run the graft CLI in the project. Defaults to the bundled CLI shipped on the latest
+      branch and timestamp tags when present, otherwise `npx --no-install graft`.
+    default: ''
   tags:
     description: Comma-separated npm dist-tags to consider (default latest,next,rc,beta; prereleases preferred). Cargo, Go and PyPI packages report latest (newest release) and next (newest prerelease).
     default: ''

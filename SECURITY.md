@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Graft is 0.x. Only the latest published release of the `@graftsync/*` packages and the Action on `main` get security fixes.
+Only the `latest` distribution branch and `main` get security fixes.
 
 ## Reporting a vulnerability
 

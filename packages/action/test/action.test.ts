@@ -11,6 +11,7 @@ import {
   formatTitle,
   parseInputs,
   renderPrBody,
+  resolveGraftCommand,
   runAction,
   sh,
 } from '../src/sync-action.mjs';
@@ -851,5 +852,21 @@ describe('on-unchanged: skip (default)', () => {
     expect(t.calls()).toContain('--install --probe-obsolete');
     expect(t.calls()).toContain('Likely obsolete');
     expect(t.calls()).toContain('graft mark lib-graft --status obsolete');
+  });
+
+  it('resolves graft-command to explicit input, bundled dist/bin.js when present, or npx --no-install graft', () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'graft-action-cmd-'));
+    const actionDir = path.join(tmp, 'packages/action');
+    mkdirSync(actionDir, { recursive: true });
+    // Without root dist/bin.js, falls back to npx --no-install graft.
+    expect(resolveGraftCommand(parseInputs({}), { actionPath: actionDir })).toBe('npx --no-install graft');
+    // Explicit input always wins.
+    expect(resolveGraftCommand(parseInputs({ 'graft-command': 'pnpm exec graft' }), { actionPath: actionDir })).toBe('pnpm exec graft');
+    // On the `latest` branch / timestamp tags, root dist/bin.js exists alongside packages/action.
+    const bundled = path.join(tmp, 'dist/bin.js');
+    mkdirSync(path.dirname(bundled), { recursive: true });
+    writeFileSync(bundled, '#!/usr/bin/env node\n');
+    expect(resolveGraftCommand(parseInputs({}), { actionPath: actionDir })).toBe(`node '${bundled}'`);
+    expect(resolveGraftCommand(parseInputs({ 'graft-command': 'custom-graft' }), { actionPath: actionDir })).toBe('custom-graft');
   });
 });

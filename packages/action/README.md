@@ -34,11 +34,11 @@ In ordinary CI you don't need the action for this: run the CLI right after insta
 
 ```yaml
       - run: npm ci --ignore-scripts
-      - run: npx graft check                        # the project depends on @graftsync/cli
+      - run: npx graft check                                                   # the project depends on @graftsync/cli
       # or, without the dependency:
-      #   npx -y @graftsync/cli@0.3.6 check
-      #   pnpm dlx @graftsync/cli@0.3.6 check
-      #   bunx --bun @graftsync/cli@0.3.6 check     # Bun >= 1.4
+      #   pnpm dlx github:brandonroberts/graft#latest check
+      #   npx -y --allow-git=all github:brandonroberts/graft#latest check
+      #   bunx --bun github:brandonroberts/graft#latest check                  # Bun >= 1.4
 ```
 
 ## Usage
@@ -59,22 +59,22 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
-      - run: npm ci            # the project must depend on @graftsync/cli
-      - uses: brandonroberts/graft/packages/action@v0.3.6
+      - run: npm ci
+      - uses: brandonroberts/graft/packages/action@latest
         with:
           tags: latest         # only stable releases (see below)
 ```
 
-**Pin the action to a release tag** (`v<version>`, or that tag's commit SHA) and keep the CLI at the same version. A project that doesn't depend on `@graftsync/cli` (or isn't an npm project) passes it as `graft-command: npx -y @graftsync/cli@<version>` (or `pnpm dlx @graftsync/cli@<version>`, or `bunx --bun @graftsync/cli@<version>` on Bun ≥ 1.4); the default, `npx --no-install graft`, needs the dependency. `@main` works but follows unreleased changes.
+Use **`@latest`** to follow the distribution branch, or **pin to a UTC timestamp tag** (e.g. `@20261203T204500Z`, or that tag's commit SHA). The `latest` branch and timestamp tags ship the matching zero-dependency bundled CLI (`dist/bin.js`) alongside the action, so when `graft-command` is omitted the action runs that bundled CLI automatically — no project dependency on `@graftsync/cli` required. On `@main` (or when `dist/bin.js` isn't present), omitted `graft-command` falls back to `npx --no-install graft`.
 
-**Bun projects** (Bun ≥ 1.4) can run the CLI under Bun by passing `--bun` in `graft-command` (GitHub-hosted runners already include `node` and `npm`, which the action harness and registry fetches still use):
+**Bun projects** (Bun ≥ 1.4) can run the CLI under Bun by setting `graft-command` (GitHub-hosted runners already include `node` and `npm`, which the action harness and registry fetches still use):
 
 ```yaml
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - uses: brandonroberts/graft/packages/action@v0.3.6
+      - uses: brandonroberts/graft/packages/action@latest
         with:
-          graft-command: bunx --bun @graftsync/cli@0.3.6
+          graft-command: bunx --bun github:brandonroberts/graft#latest
           tags: latest
 ```
 
@@ -82,15 +82,13 @@ jobs:
 
 Enable **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**, or use a GitHub App token (below).
 
-**Cargo, Go and PyPI projects** have no `package.json` to install the CLI from, so run it with `npx` and set up the project's own tool first (cargo, go, and uv or pip with the project's virtualenv: Graft reads the installed copy through `.venv/bin/python` by default):
+**Cargo, Go and PyPI projects** have no `package.json` to install the CLI from, so set up the project's own tool first (cargo, go, and uv or pip with the project's virtualenv: Graft reads the installed copy through `.venv/bin/python` by default) and let `@latest` run its bundled CLI:
 
 ```yaml
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - run: uv sync --locked            # or: python -m venv .venv && .venv/bin/pip install -r requirements.txt
-      - uses: brandonroberts/graft/packages/action@v0.3.6
-        with:
-          graft-command: npx --yes @graftsync/cli@0.3.6   # 0.2.3 added Cargo, Go and PyPI
+      - uses: brandonroberts/graft/packages/action@latest
 ```
 
 ## Tokens and pull requests
@@ -108,7 +106,7 @@ A **GitHub App token** (or a fine-grained PAT with contents, pull requests and i
         with:
           app-id: ${{ vars.GRAFT_APP_ID }}
           private-key: ${{ secrets.GRAFT_APP_PRIVATE_KEY }}
-      - uses: brandonroberts/graft/packages/action@v0.3.6
+      - uses: brandonroberts/graft/packages/action@latest
         with:
           github-token: ${{ steps.app-token.outputs.token }}
 ```
@@ -143,10 +141,10 @@ Each `graft sync` run shows in the job log as a collapsible group with Graft's p
 | `GRAFT_PR_BODY_FILE` | Where the agent writes the PR description |
 | `GRAFT_PACKAGE`, `GRAFT_ECOSYSTEM`, `GRAFT_TARGET_VERSION`, `GRAFT_BRANCH` | What's being synced |
 
-Example with Claude Code. Adjust the flags to your agent and your CLI version:
+Example with Claude Code. Adjust the flags to your agent:
 
 ```yaml
-      - uses: brandonroberts/graft/packages/action@v0.3.6
+      - uses: brandonroberts/graft/packages/action@latest
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -165,7 +163,7 @@ The agent must not commit, push or open PRs. The action does that after re-verif
 |---|---|---|
 | `github-token` | `${{ github.token }}` | Used by `gh` for PRs and issues |
 | `working-directory` | `.` | Directory containing `.grafts/` |
-| `graft-command` | `npx --no-install graft` | How to run the CLI |
+| `graft-command` | bundled CLI on `latest` / timestamp tags, else `npx --no-install graft` | How to run the CLI |
 | `tags` | `latest,next,rc,beta` | Dist-tags to consider. The highest newer version wins, so prereleases are preferred |
 | `packages` | all | Restrict to these rootstock packages (`cargo:itoa` names one outside npm) |
 | `agent-command` | — | See above |

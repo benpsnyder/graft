@@ -25,7 +25,7 @@ To start from scratch instead, scaffold the same frontmatter and variant from th
 (with an `upstream` remote pointing at angular/angular), then write the body:
 
 ```bash
-npx -y @graftsync/cli@latest add angular-tr --package angular --mechanism fork --in-place \
+pnpm dlx github:brandonroberts/graft#latest add angular-tr --package angular --mechanism fork --in-place \
   --version 22.3.0-next.2+e36a63e20e30
 ```
 
@@ -49,8 +49,8 @@ npx -y @graftsync/cli@latest add angular-tr --package angular --mechanism fork -
 
   The docs build (`pnpm bazel build //adev:build`) catches broken heading links; it needs a full
   install, so it fits the fork's existing CI better than a per-sync step.
-- **The workflow** runs the [Graft Action](../../packages/action) manually (a schedule is
-  commented out). Graft runs from npm via `npx`, so the fork's `package.json` is untouched.
+- **The workflow** runs the [Graft Action](../../packages/action) from `@latest` manually (a schedule is
+  commented out). The `latest` branch ships the bundled CLI alongside the action, so the fork's `package.json` is untouched.
 
 ## What happened on the real repository
 

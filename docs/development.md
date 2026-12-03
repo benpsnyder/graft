@@ -61,6 +61,7 @@ Requires Node 22.22+, 24.15+, or 26+ (or Bun 1.4+ for running the CLI/tests) and
 ```sh
 pnpm install
 pnpm build                                        # tsc -b across the workspace
+pnpm dist                                         # build the standalone bundled CLI + Action into .dist-branch/
 pnpm test                                         # vitest on Node
 bun --bun node_modules/vitest/vitest.mjs run      # vitest + CLI on Bun (>= 1.4)
 pnpm test:eval                                    # agent eval suite (see evals/README.md)
@@ -71,15 +72,13 @@ pnpm graft status
 
 ## Releasing
 
-Releases use [Changesets](https://github.com/changesets/changesets). All `@graftsync/*` packages are versioned together.
+Graft is distributed from the **`latest` branch** as a single zero-dependency bundled CLI (alongside `packages/action` and `SKILL.md`), stamped with a compact UTC timestamp (`YYYYMMDDTHHMMSSZ`, `package.json` version `0.0.0-<timestamp>`) instead of publishing semver releases to npm.
 
-1. With a user-facing change, run `pnpm changeset`, pick a bump, describe the change, and commit the generated `.changeset/*.md` with your PR.
-2. When you want to release, run the **Release** workflow manually from the Actions tab (or `gh workflow run release.yml`). It doesn't run on push. With pending changesets, it opens or updates a "Version packages" PR that bumps versions and writes changelogs (`pnpm version-packages`).
-3. Merge that PR, then run **Release** again. With no changesets pending, it runs `pnpm release` (build, then `changeset publish`), which publishes every version not yet on npm. It then tags the release once, `v<version>` (the `@graftsync/*` packages share one version), and creates its GitHub release from the CLI's changelog. Re-running Release tags a published version that has no tag yet.
+1. Run the **Release** workflow manually from the Actions tab (or `gh workflow run release.yml`) on `main`. It doesn't run on push, and supports a `dry_run` input.
+2. The workflow builds the workspace (`pnpm build`), runs `tools/release/build-dist.mjs` to bundle `packages/cli` with Rolldown into a standalone `dist/bin.js` alongside `dist/SKILL.md`, `packages/action/`, `packages/skill/SKILL.md`, `skills/graft-sync/SKILL.md`, `.claude-plugin/`, `LICENSE`, and a link-rewritten `README.md` (`tools/package-readme`, pointing links and images at the source commit), and smoke-tests `dist/bin.js --version` and `dist/bin.js check`.
+3. `tools/release/publish-branch.mjs` commits that tree onto the `latest` branch via git plumbing (linear history, fast-forward), tags the commit with the UTC timestamp (`YYYYMMDDTHHMMSSZ`), pushes both refs, and creates a GitHub release for that timestamp.
 
-The CLI package ships the root `README.md`: packing `@graftsync/cli` writes it into the package with its relative links pointed at the release's `v<version>` tag on GitHub, and its images at the packed commit (`tools/package-readme`), and fails on a link to a path that doesn't exist. Images can't wait for the tag: Release tags only after publishing, and npmjs.com fetches and caches README images when it first renders the package.
-
-Prerequisites: the `graftsync` npm organization exists, and npm Trusted Publishing (GitHub Actions OIDC, workflow `release.yml`) is configured on npmjs.com for each `@graftsync/*` package. Publishes attach npm provenance automatically without an `NPM_TOKEN` secret.
+Users install or run Graft via `github:brandonroberts/graft#latest` (or pin `#<timestamp>` / `#<sha>`), and use `brandonroberts/graft/packages/action@latest` (or `@<timestamp>`), which automatically uses the bundled `dist/bin.js` shipped alongside it.
 
 ## Roadmap
 

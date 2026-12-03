@@ -469,7 +469,7 @@ describe('packages/kody (@brandontroberts/sync-fork)', () => {
     expect(record.reasons.join('\n')).toMatch(/upstream commit deadbeefcafe/);
   });
 
-  it('falls back to npx -y @graftsync/cli@latest when graft probe throws ENOENT and saves reportMd on green runs', async () => {
+  it('falls back to npx -y --allow-git=all github:brandonroberts/graft#latest when graft probe throws ENOENT and saves reportMd on green runs', async () => {
     const fx = await setupKodyFork();
     const next = await fx.commitUpstream({ 'src/util.ts': 'export const VERSION = 2;\n' }, 'upstream v2');
     const real = createHostRunner();
@@ -479,9 +479,14 @@ describe('packages/kody (@brandontroberts/sync-fork)', () => {
         if (input.file === 'graft' && input.args?.[0] === '--version') {
           throw new Error('spawn graft ENOENT');
         }
-        if (input.file === 'npx' && input.args?.[0] === '-y' && input.args[1] === '@graftsync/cli@latest') {
+        if (
+          input.file === 'npx' &&
+          input.args?.[0] === '-y' &&
+          input.args[1] === '--allow-git=all' &&
+          input.args[2] === 'github:brandonroberts/graft#latest'
+        ) {
           seenNpx.push(input.args);
-          return real.run({ ...input, file: process.execPath, args: [GRAFT_BIN, ...input.args.slice(2)] });
+          return real.run({ ...input, file: process.execPath, args: [GRAFT_BIN, ...input.args.slice(3)] });
         }
         return real.run(input);
       },
@@ -500,7 +505,7 @@ describe('packages/kody (@brandontroberts/sync-fork)', () => {
     expect(record.outcome, JSON.stringify(record)).toBe('green');
     expect(record.reportMd).toContain('# Graft sync report');
     expect(seenNpx).toHaveLength(1);
-    expect(seenNpx[0]?.slice(0, 3)).toEqual(['-y', '@graftsync/cli@latest', 'sync']);
+    expect(seenNpx[0]?.slice(0, 4)).toEqual(['-y', '--allow-git=all', 'github:brandonroberts/graft#latest', 'sync']);
   });
 
   it('runs agentCommand on conflicts, re-verifies with graft sync, and rejects unresolved markers', async () => {
@@ -579,7 +584,7 @@ describe('packages/kody (@brandontroberts/sync-fork)', () => {
       mode: 'publish',
       testCommand: 'npm test',
       agentCommand: 'claude -p "$(cat "$GRAFT_PROMPT_FILE")"',
-      graftCommand: ['npx', '-y', '@graftsync/cli@latest'],
+      graftCommand: ['npx', '-y', '--allow-git=all', 'github:brandonroberts/graft#latest'],
       allowZeroConflictPackageJson: true,
     });
     expect(saved.mode).toBe('publish');
@@ -588,7 +593,7 @@ describe('packages/kody (@brandontroberts/sync-fork)', () => {
       mode: 'publish',
       testCommand: 'npm test',
       agentCommand: 'claude -p "$(cat "$GRAFT_PROMPT_FILE")"',
-      graftCommand: ['npx', '-y', '@graftsync/cli@latest'],
+      graftCommand: ['npx', '-y', '--allow-git=all', 'github:brandonroberts/graft#latest'],
       allowZeroConflictPackageJson: true,
     });
     expect((await listForkPolicies(storage)).map((p) => p.forkKodyId)).toEqual(['@brandontroberts/alpha']);

@@ -1,6 +1,7 @@
 {
   "name": "@graftsync/adapter-patch",
-  "version": "0.3.7",
+  "version": "0.0.0",
+  "private": true,
   "description": "Graft mechanism adapter for unified-diff patches, for any package manager.",
   "type": "module",
   "license": "MIT",
@@ -47,8 +48,5 @@
     "diff": "^9.0.0",
     "yaml": "^2.9.1",
     "tar": "^7.5.22"
-  },
-  "publishConfig": {
-    "access": "public"
   }
 }

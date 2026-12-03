@@ -1,20 +1,18 @@
-# Versions and publishes the @graftsync/* packages with Changesets.
+# Builds the single bundled Graft CLI (+ GitHub Action and skill) and publishes it to the
+# `latest` branch, tagged with its UTC timestamp (YYYYMMDDTHHMMSSZ).
 # Manual only: run it from the Actions tab (or `gh workflow run release.yml`) on main.
-# If changesets are pending, it opens (or updates) a "Version packages" PR; otherwise it
-# publishes any package version not yet on npm, then tags the release once (v<version>: the
-# @graftsync/* packages share one version) and creates its GitHub release.
-#
-# Requires: npm Trusted Publishing configured on npmjs.com for each @graftsync/* package
-# (owner: brandonroberts, repo: graft, workflow: release.yml). Publishes via OIDC with provenance.
 name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build and smoke-test the dist bundle without pushing or creating a GitHub release'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
-  pull-requests: write
-  id-token: write
 
 concurrency: release
 
@@ -23,55 +21,73 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
-      # npm Trusted Publishing (OIDC) requires npm >= 11.5.1.
-      - run: npm install -g npm@latest
       - run: pnpm install --frozen-lockfile
-      - uses: changesets/action@v1
-        id: changesets
-        with:
-          version: pnpm version-packages
-          publish: pnpm release
-          title: Version packages
-          commit: Version packages
-          createGithubReleases: false
+      - run: pnpm build
+      - name: Build dist bundle
+        id: build
+        run: |
+          TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+          SOURCE_SHA="$(git rev-parse HEAD)"
+          echo "timestamp=$TIMESTAMP" >> "$GITHUB_OUTPUT"
+          echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          node tools/release/build-dist.mjs --out .dist-branch --timestamp "$TIMESTAMP" --commit "$SOURCE_SHA"
+      - name: Smoke-test bundled CLI
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_PROVENANCE: true
-      # One tag and one GitHub release per release, not one per package. With no changesets
-      # pending, the action ran `pnpm release`, which either published this version (or found it
-      # already published) or failed the job, so the version is on npm, or is being staged there
-      # (npm stages new publishes for minutes). Tag it then; re-running Release backfills a tag.
-      # (The action's `published` output can't be used: it parses `changeset publish`'s tag lines,
-      # which --no-git-tag turns off.)
-      - name: Tag and release
-        if: steps.changesets.outputs.hasChangesets == 'false'
+          TIMESTAMP: ${{ steps.build.outputs.timestamp }}
+        run: |
+          got="$(node .dist-branch/dist/bin.js --version)"
+          expected="0.0.0-$TIMESTAMP"
+          if [ "$got" != "$expected" ]; then
+            echo "::error::Expected bundled CLI version $expected, got $got"
+            exit 1
+          fi
+          node .dist-branch/dist/bin.js check
+      - name: Publish latest branch and timestamp tag
+        if: ${{ !inputs.dry_run }}
         env:
+          TIMESTAMP: ${{ steps.build.outputs.timestamp }}
+          SOURCE_SHA: ${{ steps.build.outputs.source_sha }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          version=$(node -p "require('./packages/cli/package.json').version")
-          tag="v$version"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
-            echo "::notice::$tag already exists"
-            exit 0
-          fi
-          git tag "$tag"
-          git push origin "$tag"
-          # Release notes: the CLI changelog's section for this version, else GitHub's generated notes.
-          node -e '
-            const fs = require("fs");
-            const v = process.argv[1];
-            let text = "";
-            try { text = fs.readFileSync("packages/cli/CHANGELOG.md", "utf8"); } catch {}
-            const m = text.split(/^## /m).find((s) => s.startsWith(v + "\n"));
-            fs.writeFileSync("release-notes.md", m ? m.slice(v.length).trim() + "\n" : "");
-          ' "$version"
-          if [ -s release-notes.md ]; then
-            gh release create "$tag" --title "$tag" --notes-file release-notes.md
-          else
-            gh release create "$tag" --title "$tag" --generate-notes
-          fi
+          node tools/release/publish-branch.mjs \
+            --dist .dist-branch \
+            --branch latest \
+            --tag "$TIMESTAMP" \
+            --timestamp "$TIMESTAMP" \
+            --commit "$SOURCE_SHA" \
+            --remote origin \
+            --push
+          cat <<EOF > release-notes.md
+          Built from \`${SOURCE_SHA}\`.
+
+          ### Install / run
+
+          \`\`\`sh
+          # pnpm
+          pnpm add -D github:brandonroberts/graft#latest
+          pnpm dlx github:brandonroberts/graft#latest check
+
+          # npm (on npm 12+, pass --allow-git=root / --allow-git=all)
+          npm install --allow-git=root -D github:brandonroberts/graft#latest
+          npx -y --allow-git=all github:brandonroberts/graft#latest check
+
+          # pin to this snapshot
+          pnpm add -D github:brandonroberts/graft#${TIMESTAMP}
+          \`\`\`
+
+          ### GitHub Action
+
+          \`\`\`yaml
+          - uses: brandonroberts/graft/packages/action@latest
+          # or pin to this snapshot:
+          # - uses: brandonroberts/graft/packages/action@${TIMESTAMP}
+          \`\`\`
+          EOF
+          gh release create "$TIMESTAMP" --title "$TIMESTAMP" --notes-file release-notes.md

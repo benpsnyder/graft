@@ -5,6 +5,6 @@ dist/
 .grafts/.report/
 coverage/
 .claude/worktrees/
-# Written from the root README when the CLI is packed (tools/package-readme).
-packages/cli/README.md
+# Local staging directory for branch-based distribution (tools/release).
+.dist-branch/
 evals/.results/
