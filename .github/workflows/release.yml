@@ -1,5 +1,6 @@
-# Builds the single bundled Graft CLI (+ GitHub Action and skill) and publishes it to the
-# `latest` branch, tagged with its UTC timestamp (YYYYMMDDTHHMMSSZ).
+# Builds the single bundled Graft CLI (+ GitHub Action and skill), generates a Sigstore-signed
+# SLSA build provenance attestation, and publishes to the `latest` branch tagged with its UTC
+# timestamp (YYYYMMDDTHHMMSSZ).
 # Manual only: run it from the Actions tab (or `gh workflow run release.yml`) on main.
 name: Release
 
@@ -7,12 +8,15 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Build and smoke-test the dist bundle without pushing or creating a GitHub release'
+        description: 'Build and smoke-test the dist bundle without attesting, pushing, or creating a GitHub release'
         type: boolean
         default: false
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 concurrency: release
 
@@ -30,7 +34,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Build dist bundle
+      - name: Build dist bundle and checksums
         id: build
         run: |
           TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -38,6 +42,17 @@ jobs:
           echo "timestamp=$TIMESTAMP" >> "$GITHUB_OUTPUT"
           echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
           node tools/release/build-dist.mjs --out .dist-branch --timestamp "$TIMESTAMP" --commit "$SOURCE_SHA"
+          (
+            cd .dist-branch
+            sha256sum \
+              dist/bin.js \
+              dist/SKILL.md \
+              package.json \
+              packages/action/action.yml \
+              packages/action/package.json \
+              packages/action/src/*.mjs
+          ) > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - name: Smoke-test bundled CLI
         env:
           TIMESTAMP: ${{ steps.build.outputs.timestamp }}
@@ -49,23 +64,60 @@ jobs:
             exit 1
           fi
           node .dist-branch/dist/bin.js check
+      - name: Attest build provenance
+        if: ${{ !inputs.dry_run }}
+        id: attest
+        uses: actions/attest@v4
+        with:
+          subject-checksums: SHA256SUMS.txt
       - name: Publish latest branch and timestamp tag
         if: ${{ !inputs.dry_run }}
         env:
           TIMESTAMP: ${{ steps.build.outputs.timestamp }}
           SOURCE_SHA: ${{ steps.build.outputs.source_sha }}
+          ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          node tools/release/publish-branch.mjs \
-            --dist .dist-branch \
-            --branch latest \
-            --tag "$TIMESTAMP" \
-            --timestamp "$TIMESTAMP" \
-            --commit "$SOURCE_SHA" \
-            --remote origin \
-            --push
+          PUB_JSON="$(
+            node tools/release/publish-branch.mjs \
+              --dist .dist-branch \
+              --branch latest \
+              --tag "$TIMESTAMP" \
+              --timestamp "$TIMESTAMP" \
+              --commit "$SOURCE_SHA" \
+              --remote origin \
+              --push \
+              --json
+          )"
+          DIST_SHA="$(printf '%s' "$PUB_JSON" | jq -er '.commitSha')"
+          TREE_SHA="$(printf '%s' "$PUB_JSON" | jq -er '.treeSha')"
+          REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          RUN_URL="${REPO_URL}/actions/runs/${GITHUB_RUN_ID}"
+          CHECKSUMS="$(cat SHA256SUMS.txt)"
           cat <<EOF > release-notes.md
-          Built from \`${SOURCE_SHA}\`.
+          ### Build & verification
+
+          | Field | Value |
+          |---|---|
+          | Source commit | [\`${SOURCE_SHA:0:12}\`](${REPO_URL}/commit/${SOURCE_SHA}) |
+          | Dist commit (\`latest\`) | [\`${DIST_SHA:0:12}\`](${REPO_URL}/commit/${DIST_SHA}) (tree \`${TREE_SHA:0:12}\`) |
+          | Workflow run | [#${GITHUB_RUN_NUMBER}](${RUN_URL}) |
+          | SLSA provenance | [View attestation](${ATTESTATION_URL}) |
+
+          Verify an installed copy with the GitHub CLI:
+
+          \`\`\`sh
+          gh attestation verify node_modules/@graftsync/cli/dist/bin.js -R ${GITHUB_REPOSITORY}
+          \`\`\`
+
+          <details>
+          <summary>SHA-256 checksums</summary>
+
+          \`\`\`text
+          ${CHECKSUMS}
+          \`\`\`
+
+          </details>
 
           ### Install / run
 
@@ -90,4 +142,4 @@ jobs:
           # - uses: brandonroberts/graft/packages/action@${TIMESTAMP}
           \`\`\`
           EOF
-          gh release create "$TIMESTAMP" --title "$TIMESTAMP" --notes-file release-notes.md
+          gh release create "$TIMESTAMP" SHA256SUMS.txt --title "$TIMESTAMP" --notes-file release-notes.md

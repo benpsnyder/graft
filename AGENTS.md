@@ -99,7 +99,7 @@ Keep these in step with the code, in the same commit:
   - Graft itself never pushes on a user's behalf either.
 - **Releases (branch-based, `latest`):** Graft is distributed as a single zero-dependency bundled CLI (+ Action and skill) on the `latest` branch, stamped with a compact UTC timestamp (`YYYYMMDDTHHMMSSZ`, `package.json` version `0.0.0-<timestamp>`) instead of npm / Changesets.
   1. Verify locally with `pnpm build && pnpm dist` (outputs `.dist-branch/`).
-  2. Run the **Release** workflow manually (`gh workflow run release.yml`, optional `dry_run: true`). It builds, bundles with `tools/release/build-dist.mjs`, smoke-tests `dist/bin.js --version` and `dist/bin.js check`, fast-forwards `latest` + pushes the UTC timestamp tag via `tools/release/publish-branch.mjs`, and creates the GitHub release.
+  2. Run the **Release** workflow manually (`gh workflow run release.yml`, optional `dry_run: true`). It builds, bundles with `tools/release/build-dist.mjs`, generates `SHA256SUMS.txt`, smoke-tests `dist/bin.js --version` and `dist/bin.js check`, attests SLSA build provenance via `actions/attest@v4`, fast-forwards `latest` + pushes the UTC timestamp tag via `tools/release/publish-branch.mjs`, and creates the GitHub release with verification links and checksums.
   3. Confirm with the maintainer before running a live release.
 - **The sync workflow** (`.github/workflows/graft-sync.yml`) and Release are manual-trigger only. Don't add schedules unless asked.
 - **GitHub posts:** comment on issues and PRs only when asked or when it records a result. Close issues with a comment saying what was done and verified.
